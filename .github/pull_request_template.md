@@ -31,6 +31,8 @@ Installed: <build → devices, or "not installed">
 - [ ] Lint, typecheck and tests pass
 - [ ] No secrets, no migrations/auth/CI changes unless the issue asked
 - [ ] Docs updated (docs/ dated file if a design changed)
+- [ ] New/changed script or workflow: added docs/changelog.d/<issue>-<slug>.md (do not edit docs/changelog.md; pre-1.15 PRs that already do are OK)
+- [ ] Progress log: added docs/progress.d/<issue>-<slug>.md (do not edit docs/progress-log.md; pre-1.16 PRs that already do are OK)
 - [ ] Deploy-safe: no 5xx if deployed before its migration
 - [ ] Real issue/PR links, no shorthand numbers
 - [ ] Read the platform doc(s) for this task (COLLABORATION.md table)

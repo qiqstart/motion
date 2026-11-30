@@ -1,4 +1,4 @@
-Status: current as of 2026-10-22 (collaboration 1.6)
+Status: current as of 2026-11-30 (collaboration 1.16)
 
 # PR format
 
@@ -42,4 +42,6 @@ Installed: <build → devices, or "not installed">
 - [ ] Real issue/PR links, no shorthand numbers
 - [ ] Collaboration version noted, and checked for a newer one before starting
 - [ ] Docs updated (a new dated file in docs/ if a design changed)
+- [ ] New/changed script or workflow: added docs/changelog.d/<issue>-<slug>.md (do not edit docs/changelog.md; pre-1.15 PRs that already do are OK)
+- [ ] Progress log: added docs/progress.d/<issue>-<slug>.md (do not edit docs/progress-log.md; pre-1.16 PRs that already do are OK)
 ```

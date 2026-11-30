@@ -1,0 +1,54 @@
+# Warns (does not fail) when a PR's "Collaboration version:" line is missing
+# or older than the published version in the public qiqstart/protocol-version
+# repo. Fetches with no token. ubuntu-latest only; no macOS.
+# Set STRICT to true later (workflow input, repo variable PROTOCOL_CHECK_STRICT,
+# or the env below) to fail the check instead of warning.
+name: Protocol version check
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      STRICT:
+        description: Fail when the PR Collaboration version is missing or older than the published version
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: protocol-version-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      # Warn-only by default. Flip to true, or set the PROTOCOL_CHECK_STRICT
+      # repo variable, to fail when the PR version is missing or behind.
+      STRICT: ${{ inputs.STRICT || vars.PROTOCOL_CHECK_STRICT || 'false' }}
+      VERSION_URL: https://raw.githubusercontent.com/qiqstart/protocol-version/main/COLLABORATION_VERSION
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare PR collaboration version to the published version
+        run: |
+          set -uo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "::notice::No pull request in this event; skipping protocol check."
+            exit 0
+          fi
+          tver=$(timeout 20 curl -fsS "$VERSION_URL" 2>/tmp/protocol-version-check.err | tr -d '[:space:]') || true
+          if [ -z "$tver" ]; then
+            echo "::notice::Could not read COLLABORATION_VERSION from $VERSION_URL; skipping protocol check."
+            exit 0
+          fi
+          jq -r '.pull_request.body // empty' "$GITHUB_EVENT_PATH" > /tmp/pr-body.md
+          set +e
+          msg=$(scripts/protocol-version-compare.sh check --template-ver "$tver" --pr-body-file /tmp/pr-body.md --strict "$STRICT")
+          rc=$?
+          set -e
+          if [ -n "$msg" ]; then
+            echo "::warning::$msg"
+            printf '%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$rc"
