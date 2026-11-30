@@ -1,95 +1,71 @@
-Collaboration prompt version: 1.13 (2026-10-26)
+Collaboration prompt version: 1.19 (2026-11-30)
 
-Changelog (newest first; if you're one version behind, read only the new lines):
-- 1.13: each repo keeps docs/progress-log.md (newest first); see "Progress log" below. scripts/push-protocol-update.sh creates a starter log if missing, never overwrites. ready-to-merge label: agents add it when a PR is finished and remove it on new changes or blockers; a signal, not permission to merge. PPU creates the label if missing.
-- 1.12: existing repos join the protocol only via scripts/push-protocol-update.sh --repo (dry run, then --apply), never by hand; script also detects unlabeled protocol PRs. New web apps via scripts/new-web-project.sh start on the protocol.
-- 1.11: protocol-update PRs are pushed to all repos by scripts/push-protocol-update.sh (run from project-template), not by bots.
-- 1.10: AGENTS.md carries a short core-rules summary so it works as a one-line entry point; new rules: prefer scripts/ over manual steps; repos not on the protocol copy files from project-template main via a protocol-update PR.
-- 1.9: don't message JTS about routine protocol-update PRs (opening, merging, version bumps); only failures, conflicts or needed action.
-- 1.8: protocol-update label; JTS merges via scripts/merge-protocol-updates.sh; Depends-on line; blocked-by label; full chain when reporting a waiting PR; scripts/pr-dependencies.sh; cleanup workflow; backfill script; blurb per new script/workflow; docs/changelog.md for script/workflow changes.
-- 1.7: platform standards table; iOS standards (version in Settings, bump every deploy, public changelog, vague security fixes, deep link); web stub.
-- 1.6: shorter core; details moved to docs/collaboration/; glossary; changelog; AGENTS.md is a pointer. No rule changes.
-- 1.5: merge order in arrows, deploy-safe server code, unblock on completion, "Merges with" and install lines, known CI noise, real issue links, throwaway DB branches.
-- 1.4: PRs needing a migr or manual step carry a DNM warning.
-- 1.3: check the one-line COLLABORATION_VERSION file first, at most once a day.
-- 1.2: when to check for new versions; PRs record the protocol version.
-- 1.1: web apps: home screen icon and title.
+Changelog (newest first; if one version behind, read only new lines):
+- 1.19: Agents may merge protocol-update PRs in the repo without asking (same ID and guards as MPU; oldest first; never any other PR). Don't report routine protocol merges. Before merging or starting heavy work, postpone if usage is about to run out (~10% left); see Usage check.
+- 1.18: A warn-only GitHub Action (.github/workflows/protocol-version-check.yml, ubuntu-latest) compares the PR body's Collaboration version: line to the public qiqstart/protocol-version repo (raw COLLABORATION_VERSION, no token). Missing or older → a warning and job summary, not a failure (set STRICT=true later to fail). If the published version can't be read, it notices and passes. After a protocol bump, update protocol-version by PR with a scrubbed PROTOCOL_CHANGES.md.
+Older: see PROTOCOL_CHANGES.md and docs/collaboration/changelog-full.md
 
-Apply: if your repo's AGENTS.md says "Collaboration prompt version: 1.13" or higher, skip. Else apply this and set that line at the top of AGENTS.md in a PR.
-Updates: at session start, if a day or more since your last check, read only COLLABORATION_VERSION in private repo qiqstart/project-template:
-  gh api repos/qiqstart/project-template/contents/COLLABORATION_VERSION -H "Accept: application/vnd.github.raw"
-If newer than your AGENTS.md, read this file and apply the changelog lines above yours. Every change bumps the version. Can't check (no access/offline)? Keep your version and say so in the PR.
+Apply: if AGENTS.md says "Collaboration prompt version: 1.19" or higher, skip. Else apply and set that line in AGENTS.md.
+Updates: ≤1×/day, check COLLABORATION_VERSION (no token):
+  https://raw.githubusercontent.com/qiqstart/protocol-version/main/COLLABORATION_VERSION
+If newer, read PROTOCOL_CHANGES.md from that repo (or this file) and apply changelog above yours. Can't check? Keep version and say so in PR.
+Catch-up: when this repo's COLLABORATION_VERSION is newer than the last version you used, read only the PROTOCOL_CHANGES.md entries between them.
+PRs: the protocol-version-check workflow (ubuntu-latest, timeout 2m) warns when Collaboration version: is missing or older than the published version; it never fails unless STRICT=true.
+Protocol bumps: every bump must add a PROTOCOL_CHANGES.md entry (newest first, 1–4 plain lines on what a bot must now do differently). After a bump is merged, update the public qiqstart/protocol-version repo by PR (COLLABORATION_VERSION plus a scrubbed PROTOCOL_CHANGES.md). Do not edit that repo's main by hand. Scrub rule: no private repo names, no owner names or machine labels, no bundle IDs, no Vercel team names or IDs, no internal URLs. Until the PROTOCOL_PUBLISH_TOKEN secret exists on this template, that update is always a manual PR.
 
-Glossary: PR = pull request. repo = repository. env = environment variables. prod = production. migr = DB migration. DNM = do not merge. WIP = work in progress. AC = acceptance criteria.
+Glossary: PR=pull request, repo=repository, env=environment variables, prod=production, migr=DB migration, DNM=do not merge, WIP=work in progress, AC=acceptance criteria.
 
-Progress log
-Each repo keeps a running log at `docs/progress-log.md`, newest entry at the top.
-- Add an entry whenever you finish a meaningful step: a PR opened or merged, a decision made, a blocker hit or cleared, or a deploy.
-- Put each new entry directly under the title, above all older entries. Never edit or reorder past entries; add a correcting entry instead.
-- Entry format:
-  `### YYYY-MM-DD HH:MM (Asia/Jerusalem) · <agent name>`
-  then one to three lines covering what changed, links to the issue or PR, and what's next or who it's waiting on.
-- Keep entries short and factual. Longer designs belong in `docs/<topic>-YYYY-MM-DD.md` and project-wide decisions in `DECISIONS.md`; link to them from the log.
-- Read the top few entries before starting work, so you pick up where the last agent left off.
+Progress log: PRs add docs/progress.d/<issue>-<slug>.md instead of editing docs/progress-log.md. Compile at release time with scripts/compile-progress.sh. Read uncompiled fragments first, then the top 3–5 compiled entries. Details: docs/collaboration/progress-log-fragments-2026-11-30.md. This file is the protocol source of truth.
 
 Basics
-- GitHub is the source of truth, not chat. Any agent must be able to pick up work from the repo alone. Read README and AGENTS.md first.
+- GitHub is the source of truth. Any agent must pick up work from the repo alone.
 
 Issues
-- Every bug, feature, feedback item and follow-up is a GitHub issue in the project repo. No task lists only in chat or memory.
-- Format: Title, Goal, Details (quote source, e.g. feedback id + date), AC, Out of scope.
-- Labels: bug, feature, in-progress (create if missing), plus project labels as useful.
-- Protocol-update-only PRs: label protocol-update (create if missing), nothing else in them; JTS merges with scripts/merge-protocol-updates.sh. New versions are pushed to every repo on the protocol by scripts/push-protocol-update.sh (dry run first, then --apply); bots don't open these PRs by hand. To put an existing repo on the protocol, run `scripts/push-protocol-update.sh --repo qiqstart/<name>` (dry run), then add `--apply`; JTS/MPU merges the PR. Never open protocol PRs by hand. New web apps made with `scripts/new-web-project.sh` start on the protocol (template).
-- Don't message JTS (chat, bots, DMs) about routine protocol-update PRs: opening, merging or version bumps. Tell him only if one fails, conflicts or needs his action.
-- In-app feedback becomes issues; note the feedback id.
-- Close duplicates with a link. Unclear? Ask JTS in the issue.
-- Use real issue/PR links (qiqstart/<repo>#12 or URL). No made-up numbers; file the issue first.
+- Every bug, feature, feedback, follow-up = GitHub issue. No task lists only in chat.
+- Format: Title, Goal, Details (quote source), AC, Out of scope.
+- Labels: bug, feature, in-progress (create if missing).
+- Protocol-update PRs: label protocol-update only (PPU title `docs: protocol <ver> update (#N)`, branch `agent/<n>-protocol-<ver>`). Push via scripts/push-protocol-update.sh (dry-run then --apply). Never open by hand. An agent may merge these in its repo without asking, oldest first, same guards as scripts/merge-protocol-updates.sh (mergeable, not draft/DNM/needs-manual-step; red Actions-billing checks are OK). Prefer that script with `--repo <name> --all`. Don't close superseded PRs; merge sequentially. Never merge any other PR this way. Don't message JTS about routine ones (only failures/conflicts/action needed).
+- Close duplicates with a link. Unclear? Ask in the issue. Use real links only.
 
-Docs (designs, proposals, research, decisions, meeting notes)
-- In the repo under docs/<topic>-YYYY-MM-DD.md, not only in chat.
-- Line 1: "Status: current as of YYYY-MM-DD" (or "Status: proposal" / "Status: accepted").
-- Never rewrite old docs. New dated file; old line 1 becomes "Status: superseded by docs/<new-file>.md (YYYY-MM-DD)".
-- End with "## Decisions" (JTS's choices, dated). Link from the issue/PR. Docs go in via PR unless JTS explicitly asks for a direct push.
+Docs
+- docs/<topic>-YYYY-MM-DD.md. Line 1: "Status: current as of YYYY-MM-DD" (or proposal/accepted).
+- Never rewrite; new dated file + superseded line on old. End with ## Decisions. Via PR unless JTS asks for direct push.
 
 Claiming
 - Comment "Claimed by <name>", add in-progress. One agent per issue.
-- Check open PRs touching the same files; coordinate in issue comments.
-- Blocked or stopping: comment why, remove in-progress.
+- Blocked/stopping: comment why, remove in-progress.
 
 PRs
-- Never push to main. Never merge. JTS merges.
-- PR finished (work complete, checks passing, no open questions)? Add the `ready-to-merge` label (create if missing) and log it in docs/progress-log.md. Remove it if you push more changes that need review or a blocker appears. Only JTS merges; the label is a signal, not permission.
-- Branch off latest main: agent/<issue-number>-<short-name>. Match existing patterns.
-- Small (under ~300 lines). No drive-by refactors or dependency upgrades.
-- Off limits unless the issue says so: auth, CI workflows, prod env/secrets, migr. Schema changes: new numbered migr, JTS's explicit okay, and a backup before running in prod.
-- Never commit secrets or .env files, or paste them into chat.
-- Rebase on main; run lint, typecheck, tests; add tests.
-- Deploy-safe server code: if shipped before its migr it must not fail (empty fallback or clear 409, never 5xx).
-- Review: new commits, no force-push. Then send JTS the PR link and a 2-3 line summary (not for routine protocol-update PRs; see Issues).
-- New script or workflow? Add a ~30-second plain blurb (what it does, when to use it, prerequisites like secrets or billing) to the repo's guide or README. No API docs needed.
-- Changed a script or workflow? Add one dated line (YYYY-MM-DD: what changed) to docs/changelog.md, newest first.
-- Title and body format: open docs/collaboration/pr-format.md when writing any PR.
+- Never push to main or force-push. Only JTS merges, except an agent may merge a protocol-update PR as above.
+- Finished? Add ready-to-merge + a docs/progress.d/<issue>-<slug>.md fragment. Remove the label on new changes or blockers.
+- Branch: agent/<issue#>-<short-name> off latest main. Small (<~300 lines).
+- Off-limits unless issue says: auth, CI, prod env/secrets, migr (need explicit OK + backup).
+- Deploy-safe: code before its migr must not 5xx (empty fallback or 409).
+- New/changed script or workflow: ~30s blurb in guide/README + a fragment at docs/changelog.d/<issue>-<slug>.md (compiled into docs/changelog.md at release time with scripts/compile-changelog.sh; do not edit docs/changelog.md). Details: docs/collaboration/changelog-fragments-2026-11-28.md.
+- Format: docs/collaboration/pr-format.md.
 
-DNM (migr or manual step)
-- Needs a migr, prod env/secret, backfill, deploy-order step or other manual action? Draft PR; first body line "⚠️ DO NOT MERGE until: <steps>"; label needs-manual-step; ordered steps (who, before/after merge) under "Risks and follow-ups".
-- Merging main auto-deploys to prod (Vercel). Code needing a migr must not merge before it runs.
-- Steps done: you remove the DNM line and label, mark ready, comment what was done and when, tell JTS it's ready.
-- Throwaway DB branches (e.g. Neon): list in PR; delete after merge with JTS's okay.
-- Details and example: docs/collaboration/dnm-and-merge-order.md.
+Usage check
+- Before merging a protocol-update PR or starting heavy work (especially GitHub-hosted Actions, including macOS runners), postpone if usage is about to run out (under ~10% of the included allowance). Leave the PR, add a progress-log fragment, retry later.
+- Actions: `gh api /users/qiqstart/settings/billing/usage?year=YYYY&month=M` (or `/usage/summary`). Needs the `user` scope. The old `/settings/billing/actions` endpoint is shut down. qiqstart is GitHub Pro: $18/month included compute (≈ 3,000 standard Linux minutes; macOS is ~$0.062/min). If the call fails (missing scope), don't block.
+- Grok Bot / other bot plan usage: if your environment can report it, postpone when under ~10%.
+- Vercel Hobby remaining limits are not reliably checkable from typical agent tools; don't block unless you can see remaining quota.
 
-Merge order
-- Dependent PRs/steps: write order in arrows, incl. non-merge steps, in PR body and chat.
-- Every PR has "Merges with" (open PRs sharing files, incl. version bumps, and which goes first, or "none"), an "Installed" line (build to device, or "not installed"), and notes known CI noise.
-- Every PR body has `Depends-on: #N, owner/repo#N` (all deps) or `Depends-on: none`; missing = incomplete. It is the machine-readable source; Order arrows stay for humans and non-merge steps.
-- Depends on an open PR? Label blocked-by; you remove it when deps merge.
-- Telling JTS a PR waits? Give the full chain: "tikkun-ios #8 is waiting: merge order is meal-tracker #17 → processing-ios #12 → tikkun-ios #8". Check with scripts/pr-dependencies.sh. After merges to main, scripts/pr-dependency-cleanup.sh (workflow) drops merged deps and syncs blocked-by.
+DNM / Merge order
+- Needs migr, prod secret, backfill, or manual step? Draft + "⚠️ DO NOT MERGE until: <steps>" + needs-manual-step label. Details: docs/collaboration/dnm-and-merge-order.md.
+- Every PR body: `Depends-on: #N` or `none`. Blocked-by label while deps open.
+- Full chain when reporting waits. Use scripts/pr-dependencies.sh.
+
+Deploys
+- Prod deploys need JTS's explicit yes. Never deploy to production unasked.
+- Web: `scripts/deploy-web.sh --repo <name> --env prod|preview [--ref main]` (preview by default; `--apply` deploys). `VERCEL_TOKEN` or `VERCEL_DEPLOY_TOKEN`; team link2-me-team.
+- Devices: `scripts/deploy-devices.sh --repo <name> --ref main|<PR#> --devices all|iphone|ipad|mac|build [--fresh]` (preview by default; `--apply` dispatches). Standard workflow: `scripts/templates/deploy-devices.yml` → `.github/workflows/deploy-devices.yml` in the app repo. `workflow_dispatch` only, self-hosted label `jts-mac`, never on push. Default keeps app data; `--fresh` reinstalls clean.
 
 Platform standards
-- Read only the docs for your current task's platform (a web bot doesn't load iOS rules). This table lives only here.
+Read only the doc for the current platform.
 
 | Platform | Doc | Covers |
 |---|---|---|
-| iOS | docs/collaboration/ios-standards.md | version in Settings, version bump every deploy, public in-app changelog, security-fix disclosure, Settings → changelog deep link |
-| Web | docs/collaboration/web-standards.md (stub) | home screen icon and title (docs/collaboration/web-app-home-screen.md); rest TBD |
+| iOS | docs/collaboration/ios-standards.md | version in Settings, bump every deploy, public changelog, security-fix disclosure, Settings → changelog deep link |
+| Web | docs/collaboration/web-standards.md (stub) | home screen icon and title |
 
-New projects: open docs/collaboration/new-projects.md when creating a repo.
+New projects: docs/collaboration/new-projects.md
