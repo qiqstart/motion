@@ -1,4 +1,4 @@
-Status: accepted as of 2026-11-30
+Status: superseded by docs/collaboration/agent-protocol-merges-off-2026-11-30.md (2026-11-30)
 
 # Agent merges of protocol-update PRs, and usage postponement (protocol 1.19)
 

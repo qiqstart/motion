@@ -1,4 +1,4 @@
-Collaboration prompt version: 1.19 (2026-11-30)
+Collaboration prompt version: 1.21 (2026-12-08)
 Last version check: 2026-10-21. COLLABORATION_VERSION was 1.3.
 
 Full protocol and latest version: see COLLABORATION.md in the private repo qiqstart/project-template.

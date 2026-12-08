@@ -2,6 +2,8 @@
 
 Newest first. Only the last 1–2 versions stay in COLLABORATION.md.
 
+- 1.21: A PR's base must be the default branch (main). Never stack PRs or target another PR's branch. If work depends on another PR, wait for it to merge, or use a merge-chain issue with every PR based on main.
+- 1.20: The 1.19 agent-merge exception is withdrawn. Protocol-update PRs are merged only by JTS (via scripts/merge-protocol-updates.sh or the Repo Admin Scripts button). Agents must not merge them or spend effort on them. Usage-postpone for heavy work is unchanged.
 - 1.19: Agents may merge protocol-update PRs in the repo without asking (same ID and guards as MPU; oldest first; never any other PR). Don't report routine protocol merges. Before merging or starting heavy work, postpone if usage is about to run out (~10% left).
 - 1.18: A warn-only GitHub Action (.github/workflows/protocol-version-check.yml, ubuntu-latest) compares the PR body's Collaboration version: line to the public qiqstart/protocol-version repo (raw COLLABORATION_VERSION, no token). Missing or older → a warning and job summary, not a failure (set STRICT=true later to fail). If the published version can't be read, it notices and passes. After a protocol bump, update protocol-version by PR with a scrubbed PROTOCOL_CHANGES.md.
 - 1.17: Every protocol bump must add an entry to PROTOCOL_CHANGES.md. Bots: when a repo's COLLABORATION_VERSION is newer than the last version you used, read only the entries between them.

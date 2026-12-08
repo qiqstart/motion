@@ -2,6 +2,14 @@
 
 Bots: when a repo's COLLABORATION_VERSION is newer than the last version you used, read only the entries between them.
 
+## 1.21
+
+A PR's base must be the default branch (main). Never stack PRs and never target another PR's branch. When work depends on another PR, wait for it to merge, or open a `merge-chain` issue and base every PR on main. Stacked PRs merged into dead parent branches never reach main.
+
+## 1.20
+
+The 1.19 exception is withdrawn. Protocol-update PRs are merged only by the owner (via `scripts/merge-protocol-updates.sh` or the Repo Admin Scripts button). Agents must not merge them or spend effort on them. The usage-postpone guidance for heavy work still applies.
+
 ## 1.19
 
 An agent may merge a protocol-update PR in its repo without asking (identify by the `protocol-update` label, or the PPU title `docs: protocol <ver> update (#N)` / branch `agent/<n>-protocol-<ver>`). Use the same guards and oldest-first order as `scripts/merge-protocol-updates.sh`. Do not close superseded PRs; never merge any other PR this way; don't report routine protocol merges.
