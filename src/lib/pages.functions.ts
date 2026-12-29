@@ -36,7 +36,10 @@ export const loadStudio = createServerFn({ method: "GET" })
     if (typeof pageId !== "string" || !isId(pageId)) throw new Error("Unknown page");
     return { pageId };
   })
-  .handler(async ({ data, context }) => loadStudioData(context.userId, data.pageId));
+  .handler(async ({ data, context }) => ({
+    ...(await loadStudioData(context.userId, data.pageId)),
+    guest: context.userId.startsWith("guest_"),
+  }));
 
 export const createPage = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

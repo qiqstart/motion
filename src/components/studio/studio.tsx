@@ -24,7 +24,15 @@ import {
 import { createFromTemplate, createPage, deletePage, duplicatePage, movePage, saveTemplate, updatePage } from "@/lib/pages.functions";
 import { isDescendant, paragraphsFromText, type PagePatch, type StudioData } from "@/lib/pages";
 
-export function Studio({ data, view }: { data: StudioData & { offline?: boolean }; view: "page" | "board" }) {
+export function Studio({
+  data,
+  view,
+  guest = false,
+}: {
+  data: StudioData & { offline?: boolean };
+  view: "page" | "board";
+  guest?: boolean;
+}) {
   const navigate = useNavigate();
   const router = useRouter();
   const isLoading = useRouterState({ select: (state) => state.isLoading });
@@ -280,6 +288,7 @@ export function Studio({ data, view }: { data: StudioData & { offline?: boolean 
         pages={shown.pages}
         activeId={shown.page?.id}
         view={view}
+        guest={guest}
         open={navOpen}
         onClose={() => setNavOpen(false)}
         onCreate={() => makePage(null)}
