@@ -1,5 +1,7 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { gateIdentityEnabled } from "./gate-identity.server";
+import { resolveActorId } from "./guest";
+import { readGuestId } from "./guest.server";
 import { auth, authConfigured } from "./server";
 
 /**
@@ -73,25 +75,31 @@ export async function getSessionUser(
 /**
  * Resolve the current user id for a server function, or throw when unauthorized.
  * Prefer `authMiddleware` (`./middleware`), which calls this for you.
- * - Auth enabled -> the verified session user id; throws
- *   `UnauthorizedError` when signed out. Works in the sandbox preview too (real
- *   sign-in via the baked preview client).
- * - Auth disabled (`VITE_AUTH_ENABLED=false`) + `DATABASE_URL` set -> throw (fail
- *   closed): one shared dev user on a real database would let every visitor
- *   read/write everyone's rows.
- * - Auth disabled + no database -> the shared dev user id.
+ * - Signed in -> that session's user id (a guest cookie does not override it).
+ * - Guest cookie -> that browser's guest id. Never the shared dev user.
+ * - Auth disabled + no database and no guest -> the shared dev user id.
+ * - Auth disabled + database, no guest -> throw (fail closed).
+ * - Auth enabled, no session, no guest -> `UnauthorizedError`.
  */
 export async function requireUserId(bearerToken?: string): Promise<string> {
-  if (!authConfigured && !gateIdentityEnabled()) {
-    if (databaseConfigured) {
-      throw new Error(
-        "Auth is disabled (VITE_AUTH_ENABLED=false) but DATABASE_URL is set — " +
-          "refusing to fall back to the shared dev user against a real database.",
-      );
-    }
-    return DEV_USER_ID;
+  let sessionUserId: string | null = null;
+  if (authConfigured || gateIdentityEnabled()) {
+    const user = await getSessionUser(bearerToken);
+    sessionUserId = user?.id ?? null;
   }
-  const user = await getSessionUser(bearerToken);
-  if (!user) throw new UnauthorizedError();
-  return user.id;
+  const decision = resolveActorId({
+    sessionUserId,
+    guestId: readGuestId(),
+    authConfigured: authConfigured || gateIdentityEnabled(),
+    databaseConfigured,
+    devUserId: DEV_USER_ID,
+  });
+  if ("id" in decision) return decision.id;
+  if (decision.error === "fail_closed") {
+    throw new Error(
+      "Auth is disabled (VITE_AUTH_ENABLED=false) but DATABASE_URL is set — " +
+        "refusing to fall back to the shared dev user against a real database.",
+    );
+  }
+  throw new UnauthorizedError();
 }

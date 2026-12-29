@@ -23,6 +23,7 @@ export function Sidebar({
   onMove,
   onUseTemplate,
   busy,
+  guest = false,
 }: {
   pages: PageSummary[];
   activeId?: string;
@@ -33,6 +34,7 @@ export function Sidebar({
   onMove: (id: string, targetId: string, place: Place) => void;
   onUseTemplate: (id: string) => void;
   busy: boolean;
+  guest?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -241,9 +243,18 @@ export function Sidebar({
         </nav>
 
         <div className="border-t border-walnut-line px-3 py-3">
-          <div className="motion-account mb-3 min-w-0 px-1">
-            <UserButton />
-          </div>
+          {guest ? (
+            <p className="mb-3 px-1 text-pretty text-sm text-walnut-muted">
+              Guest on this browser. Signing in does not bring these pages along.{" "}
+              <Link to="/login" className="text-paper underline underline-offset-2">
+                Sign in
+              </Link>
+            </p>
+          ) : (
+            <div className="motion-account mb-3 min-w-0 px-1">
+              <UserButton />
+            </div>
+          )}
           <AgentConfig />
           <div className="grid grid-cols-2 gap-1 rounded-md bg-walnut-2 p-1">
             <Link

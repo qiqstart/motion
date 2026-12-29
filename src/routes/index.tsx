@@ -7,7 +7,7 @@ import { isOfflineError, readStudio } from "@/lib/offline";
 import { loadStudio } from "@/lib/pages.functions";
 import type { StudioData } from "@/lib/pages";
 
-type HomeData = StudioData & { signedOut: boolean; offline: boolean };
+type HomeData = StudioData & { signedOut: boolean; offline: boolean; guest: boolean };
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/")({
       return { ...studio, signedOut: false, offline: false } satisfies HomeData;
     } catch (error) {
       if (error instanceof Error && error.message === "Unauthorized") {
-        return { pages: [], page: null, signedOut: true, offline: false } satisfies HomeData;
+        return { pages: [], page: null, signedOut: true, offline: false, guest: false } satisfies HomeData;
       }
       if (isOfflineError(error)) {
         const cached = await readStudio(deps.page ?? null);
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/")({
             const first = cached.pages.find((page) => page.parentId === null && !page.template);
             if (first) throw redirect({ to: "/", search: { page: first.id, view: "page" } });
           }
-          return { ...cached, signedOut: false, offline: true } satisfies HomeData;
+          return { ...cached, signedOut: false, offline: true, guest: false } satisfies HomeData;
         }
       }
       throw error;
@@ -86,10 +86,11 @@ function Home() {
   }, [user, data.signedOut, router]);
 
   const offlineStudio = data.offline ? data : cached;
-  if (offlineNow && !user && !offlineStudio && !cacheChecked) return <StudioPending />;
+  if (offlineNow && !user && !data.guest && !offlineStudio && !cacheChecked) return <StudioPending />;
   if (offlineStudio && (data.offline || offlineNow)) {
-    return <Studio data={{ ...offlineStudio, offline: true }} view={search.view} />;
+    return <Studio data={{ ...offlineStudio, offline: true }} view={search.view} guest={data.guest} />;
   }
+  if (data.guest) return <Studio data={data} view={search.view} guest />;
   if (isPending || (user && data.signedOut)) return <StudioPending />;
   if (!user) return <SignInScreen />;
   return <Studio data={data} view={search.view} />;

@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { authClient, GROK_PROVIDERS, signIn } from "@/lib/auth/client";
+import { GUEST_COOKIE } from "@/lib/auth/guest";
+import { startGuest } from "@/lib/auth/guest.functions";
+
+const GUEST_MAX_AGE = 60 * 60 * 24 * 400;
 
 export function SignInScreen() {
   const router = useRouter();
@@ -41,13 +45,29 @@ export function SignInScreen() {
     }
   }
 
+  async function continueAsGuest() {
+    setError(null);
+    setPending(true);
+    try {
+      const { id } = await startGuest();
+      const secure = window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `${GUEST_COOKIE}=${id}; Path=/; Max-Age=${GUEST_MAX_AGE}; SameSite=Lax${secure}`;
+      await router.invalidate();
+      await router.navigate({ to: "/", search: { page: undefined, view: "page" } });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Couldn’t start a guest studio.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <main className="grid min-h-dvh place-items-center bg-paper px-6 py-10 text-ink">
       <div className="w-full max-w-sm">
         <span className="inline-block h-3.5 w-4 -skew-x-12 rounded-sm bg-copper" aria-hidden="true" />
         <h1 className="mt-4 font-serif text-5xl text-balance">Motion</h1>
         <p className="mt-3 text-pretty leading-relaxed text-muted">
-          Sign in to keep a private studio. Pages, templates, and notes stay on your account.
+          Sign in to keep a private studio. Or continue as a guest — pages stay on this browser. Signing in later is a separate account.
         </p>
         <form
           className="mt-8 flex flex-col gap-2"
@@ -124,6 +144,14 @@ export function SignInScreen() {
               Continue with {provider.label}
             </button>
           ))}
+          <button
+            type="button"
+            disabled={pending}
+            className="h-11 rounded-md border border-line px-3 text-sm font-medium hover:bg-paper-2 disabled:opacity-50"
+            onClick={() => void continueAsGuest()}
+          >
+            Continue as guest
+          </button>
         </div>
       </div>
     </main>
