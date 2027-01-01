@@ -7,7 +7,7 @@ import { UserButton } from "@/lib/auth/gates";
 import { agentConfig } from "@/lib/mcp-auth";
 import { agentConnection } from "@/lib/mcp.functions";
 import { cn } from "@/lib/cn";
-import type { PageSummary } from "@/lib/pages";
+import type { PageSummary, TrashItem } from "@/lib/pages";
 
 const SOURCE_URL = "https://github.com/qiqstart/motion";
 const PADS = ["pl-1", "pl-4", "pl-8", "pl-10", "pl-12"] as const;
@@ -24,6 +24,9 @@ export function Sidebar({
   onUseTemplate,
   busy,
   guest = false,
+  trash = [],
+  onRestore,
+  onPurge,
 }: {
   pages: PageSummary[];
   activeId?: string;
@@ -35,6 +38,9 @@ export function Sidebar({
   onUseTemplate: (id: string) => void;
   busy: boolean;
   guest?: boolean;
+  trash?: TrashItem[];
+  onRestore?: (id: string) => void;
+  onPurge?: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -238,6 +244,32 @@ export function Sidebar({
                   ))}
                 </div>
               ) : null}
+              {trash.length ? (
+                <div className="mt-4">
+                  <p className="px-3 pb-1 text-xs tracking-wide text-walnut-muted">Trash</p>
+                  {trash.map((page) => (
+                    <div key={page.id} className="flex items-center gap-1 px-3">
+                      <span className="min-w-0 flex-1 truncate py-2 text-sm text-walnut-muted">{page.title}</span>
+                      <button
+                        type="button"
+                        className="h-11 shrink-0 px-2 text-xs text-paper"
+                        disabled={busy}
+                        onClick={() => onRestore?.(page.id)}
+                      >
+                        Restore
+                      </button>
+                      <button
+                        type="button"
+                        className="h-11 shrink-0 px-2 text-xs text-walnut-muted"
+                        disabled={busy}
+                        onClick={() => onPurge?.(page.id)}
+                      >
+                        Forever
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </>
           )}
         </nav>
@@ -245,7 +277,7 @@ export function Sidebar({
         <div className="border-t border-walnut-line px-3 py-3">
           {guest ? (
             <p className="mb-3 px-1 text-pretty text-sm text-walnut-muted">
-              Guest on this browser. Signing in does not bring these pages along.{" "}
+              Guest on this browser. Signing in keeps these pages.{" "}
               <Link to="/login" className="text-paper underline underline-offset-2">
                 Sign in
               </Link>

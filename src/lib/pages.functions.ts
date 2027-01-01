@@ -1,13 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import {
+  claimGuestPages,
   createFromTemplateRow,
   createPageRow,
   deletePageRow,
   duplicatePageRow,
+  listTrash,
+  loadSharedPage,
   loadStudioData,
   movePageRow,
+  purgePageRow,
+  restorePageRow,
   saveTemplateRow,
+  setShareRow,
   updatePageRow,
 } from "@/lib/pages.server";
 import {
@@ -36,10 +42,15 @@ export const loadStudio = createServerFn({ method: "GET" })
     if (typeof pageId !== "string" || !isId(pageId)) throw new Error("Unknown page");
     return { pageId };
   })
-  .handler(async ({ data, context }) => ({
-    ...(await loadStudioData(context.userId, data.pageId)),
-    guest: context.userId.startsWith("guest_"),
-  }));
+  .handler(async ({ data, context }) => {
+    const claimed = await claimGuestPages(context.userId);
+    return {
+      ...(await loadStudioData(context.userId, data.pageId)),
+      guest: context.userId.startsWith("guest_"),
+      claimed,
+      trash: await listTrash(context.userId),
+    };
+  });
 
 export const createPage = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -170,3 +181,41 @@ export const movePage = createServerFn({ method: "POST" })
     await movePageRow(context.userId, data);
     return { ok: true as const };
   });
+
+export const restorePage = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: { id: string }) => {
+    if (!data || typeof data.id !== "string" || !isId(data.id)) throw new Error("Unknown page");
+    return { id: data.id };
+  })
+  .handler(async ({ data, context }) => {
+    await restorePageRow(context.userId, data.id);
+    return { ok: true as const };
+  });
+
+export const purgePage = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: { id: string }) => {
+    if (!data || typeof data.id !== "string" || !isId(data.id)) throw new Error("Unknown page");
+    return { id: data.id };
+  })
+  .handler(async ({ data, context }) => {
+    await purgePageRow(context.userId, data.id);
+    return { ok: true as const };
+  });
+
+export const setShare = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: { id: string; shared?: boolean }) => {
+    const body = readObject(data);
+    if (typeof body.id !== "string" || !isId(body.id)) throw new Error("Unknown page");
+    return { id: body.id, shared: body.shared !== false };
+  })
+  .handler(async ({ data, context }) => setShareRow(context.userId, data.id, data.shared));
+
+/** Public read. The token is the secret. No session required. */
+export const loadShared = createServerFn({ method: "GET" })
+  .validator((data: { token?: string }) => ({
+    token: typeof data?.token === "string" ? data.token : "",
+  }))
+  .handler(async ({ data }) => ({ page: await loadSharedPage(data.token) }));

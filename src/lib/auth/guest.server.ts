@@ -26,3 +26,14 @@ export function issueGuestId(): string {
   });
   return id;
 }
+
+/** Drop the guest cookie after its pages move onto a signed-in account. */
+export function clearGuestCookie(): void {
+  setCookie(GUEST_COOKIE, "", {
+    path: "/",
+    httpOnly: false,
+    secure: true,
+    sameSite: "lax",
+    maxAge: 0,
+  });
+}

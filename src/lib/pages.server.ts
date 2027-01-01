@@ -1,3 +1,4 @@
+import { clearGuestCookie, readGuestId } from "@/lib/auth/guest.server";
 import { getSql } from "@/lib/db";
 import {
   asBlocks,
@@ -6,13 +7,16 @@ import {
   isIcon,
   isId,
   isStatus,
+  parseShareToken,
   searchPlain,
   type Backlink,
   type PageDetail,
   type PagePatch,
   type PageProperty,
   type PageSummary,
+  type SharedPage,
   type StudioData,
+  type TrashItem,
 } from "@/lib/pages";
 
 type SummaryRow = {
@@ -29,7 +33,7 @@ type SummaryRow = {
   updated_at: string;
 };
 
-type DetailRow = SummaryRow & { content: unknown; properties: unknown };
+type DetailRow = SummaryRow & { content: unknown; properties: unknown; share_token: string | null };
 
 function toSummary(row: SummaryRow): PageSummary {
   return {
@@ -55,24 +59,24 @@ const SUMMARY = `
 
 export async function loadStudioData(userId: string, pageId: string | null): Promise<StudioData> {
   const sql = await getSql();
-  const count = await sql<{ n: number }>`select count(*)::int as n from pages where user_id = ${userId}`;
+  const count = await sql<{ n: number }>`select count(*)::int as n from pages where user_id = ${userId} and deleted_at is null`;
   if (Number(count[0]?.n ?? 0) === 0) await seedStudio(userId);
 
   const rows = await sql.query<SummaryRow>(
-    `select ${SUMMARY} from pages where user_id = $1 order by position asc, title asc`,
+    `select ${SUMMARY} from pages where user_id = $1 and deleted_at is null order by position asc, title asc`,
     [userId],
   );
   const pages = rows.map(toSummary);
   if (!pageId) return { pages, page: null };
   const detail = await sql.query<DetailRow>(
-    `select ${SUMMARY}, content, properties from pages where user_id = $1 and id = $2`,
+    `select ${SUMMARY}, content, properties, share_token from pages where user_id = $1 and id = $2 and deleted_at is null`,
     [userId, pageId],
   );
   const row = detail[0];
   if (!row) return { pages, page: null };
   const backlinks = await sql.query<Backlink>(
     `select id, title, icon from pages
-     where user_id = $1 and id <> $2 and is_template = false and content::text like $3
+     where user_id = $1 and id <> $2 and is_template = false and deleted_at is null and content::text like $3
      order by updated_at desc
      limit 12`,
     [userId, pageId, `%${pageId}%`],
@@ -82,6 +86,7 @@ export async function loadStudioData(userId: string, pageId: string | null): Pro
     content: JSON.stringify(asBlocks(row.content)),
     properties: asProperties(row.properties),
     backlinks,
+    shareToken: row.share_token,
   };
   return { pages, page };
 }
@@ -92,6 +97,7 @@ async function nextPosition(userId: string, parentId: string | null): Promise<nu
     select coalesce(max(position), 0) + 1 as next
     from pages
     where user_id = ${userId}
+      and deleted_at is null
       and ((${parentId}::text is null and parent_id is null) or parent_id = ${parentId})
   `;
   return Number(rows[0]?.next ?? 1);
@@ -101,7 +107,7 @@ async function assertParent(userId: string, parentId: string | null) {
   if (!parentId) return;
   const sql = await getSql();
   const rows = await sql<{ id: string }>`
-    select id from pages where user_id = ${userId} and id = ${parentId} and is_template = false
+    select id from pages where user_id = ${userId} and id = ${parentId} and is_template = false and deleted_at is null
   `;
   if (!rows[0]) throw new Error("That parent page is gone");
 }
@@ -160,7 +166,7 @@ async function parentChainCycles(userId: string, id: string, parentId: string | 
     if (current === id || seen.has(current)) return true;
     seen.add(current);
     const rows: { parent_id: string | null }[] = await sql<{ parent_id: string | null }>`
-      select parent_id from pages where user_id = ${userId} and id = ${current}
+      select parent_id from pages where user_id = ${userId} and id = ${current} and deleted_at is null
     `;
     current = rows[0]?.parent_id ?? null;
   }
@@ -211,7 +217,7 @@ export async function updatePageRow(userId: string, id: string, patch: PagePatch
   const sql = await getSql();
   const rows = await sql.query<{ id: string }>(
     `update pages set ${sets.join(", ")}, updated_at = now()
-     where id = $${values.length - 1} and user_id = $${values.length}
+     where id = $${values.length - 1} and user_id = $${values.length} and deleted_at is null
      returning id`,
     values,
   );
@@ -225,11 +231,150 @@ export async function deletePageRow(userId: string, id: string): Promise<{ paren
   if (!isId(id)) throw new Error("Unknown page");
   const sql = await getSql();
   const existing = await sql<{ parent_id: string | null }>`
-    select parent_id from pages where user_id = ${userId} and id = ${id}
+    select parent_id from pages where user_id = ${userId} and id = ${id} and deleted_at is null
   `;
   if (!existing[0]) throw new Error("That page is gone");
-  await sql`delete from pages where user_id = ${userId} and id = ${id}`;
+  await sql`
+    with recursive tree as (
+      select id from pages where user_id = ${userId} and id = ${id} and deleted_at is null
+      union all
+      select child.id from pages child
+      inner join tree on child.parent_id = tree.id
+      where child.user_id = ${userId} and child.deleted_at is null
+    )
+    update pages
+    set deleted_at = now(), share_token = null, updated_at = now()
+    where user_id = ${userId} and id in (select id from tree)
+  `;
   return { parentId: existing[0].parent_id };
+}
+
+export async function restorePageRow(userId: string, id: string): Promise<void> {
+  if (!isId(id)) throw new Error("Unknown page");
+  const sql = await getSql();
+  const restored = await sql<{ id: string }>`
+    with recursive tree as (
+      select id from pages where user_id = ${userId} and id = ${id} and deleted_at is not null
+      union all
+      select child.id from pages child
+      inner join tree on child.parent_id = tree.id
+      where child.user_id = ${userId} and child.deleted_at is not null
+    )
+    update pages
+    set deleted_at = null, updated_at = now()
+    where user_id = ${userId} and id in (select id from tree)
+    returning id
+  `;
+  if (!restored.length) throw new Error("That page is gone");
+  await sql`
+    update pages
+    set parent_id = null
+    where user_id = ${userId} and id = ${id} and deleted_at is null
+      and parent_id is not null
+      and not exists (
+        select 1 from pages parent
+        where parent.user_id = ${userId} and parent.id = pages.parent_id and parent.deleted_at is null
+      )
+  `;
+}
+
+export async function purgePageRow(userId: string, id: string): Promise<void> {
+  if (!isId(id)) throw new Error("Unknown page");
+  const sql = await getSql();
+  await sql`
+    update pages as live
+    set parent_id = null
+    where live.user_id = ${userId} and live.deleted_at is null and live.parent_id = ${id}
+  `;
+  const removed = await sql<{ id: string }>`
+    delete from pages where user_id = ${userId} and id = ${id} and deleted_at is not null
+    returning id
+  `;
+  if (!removed.length) throw new Error("That page is gone");
+}
+
+export async function listTrash(userId: string): Promise<TrashItem[]> {
+  const sql = await getSql();
+  const rows = await sql<{ id: string; title: string; icon: string }>`
+    select id, title, icon from pages
+    where user_id = ${userId} and deleted_at is not null
+    order by deleted_at desc
+    limit 40
+  `;
+  return rows.map((row) => ({ id: row.id, title: row.title, icon: row.icon }));
+}
+
+function createShareToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+export async function setShareRow(
+  userId: string,
+  id: string,
+  shared: boolean,
+): Promise<{ token: string | null }> {
+  if (!isId(id)) throw new Error("Unknown page");
+  const sql = await getSql();
+  if (!shared) {
+    await sql`
+      update pages set share_token = null, updated_at = now()
+      where user_id = ${userId} and id = ${id} and deleted_at is null
+    `;
+    return { token: null };
+  }
+  const existing = await sql<{ share_token: string | null }>`
+    select share_token from pages where user_id = ${userId} and id = ${id} and deleted_at is null
+  `;
+  if (!existing[0]) throw new Error("That page is gone");
+  if (existing[0].share_token) return { token: existing[0].share_token };
+  const token = createShareToken();
+  const saved = await sql<{ share_token: string }>`
+    update pages set share_token = ${token}, updated_at = now()
+    where user_id = ${userId} and id = ${id} and deleted_at is null
+    returning share_token
+  `;
+  if (!saved[0]) throw new Error("That page is gone");
+  return { token: saved[0].share_token };
+}
+
+export async function loadSharedPage(token: string): Promise<SharedPage | null> {
+  const shareToken = parseShareToken(token);
+  if (!shareToken) return null;
+  const sql = await getSql();
+  const rows = await sql<{
+    title: string;
+    icon: string;
+    cover: string;
+    content: unknown;
+    properties: unknown;
+  }>`
+    select title, icon, cover, content, properties
+    from pages
+    where share_token = ${shareToken} and deleted_at is null
+  `;
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    title: row.title,
+    icon: row.icon,
+    cover: row.cover,
+    content: JSON.stringify(asBlocks(row.content)),
+    properties: asProperties(row.properties),
+  };
+}
+
+/** Move this browser's guest rows onto the signed-in account, then drop the cookie. */
+export async function claimGuestPages(userId: string): Promise<boolean> {
+  if (!userId || userId.startsWith("guest_")) return false;
+  const guestId = readGuestId();
+  if (!guestId || guestId === userId) return false;
+  const sql = await getSql();
+  await sql`update pages set user_id = ${userId} where user_id = ${guestId}`;
+  clearGuestCookie();
+  return true;
 }
 
 export async function duplicatePageRow(userId: string, id: string): Promise<{ id: string }> {
@@ -258,7 +403,7 @@ export async function createFromTemplateRow(
   }>`
     select title, icon, cover, content, properties
     from pages
-    where user_id = ${userId} and id = ${templateId} and is_template = true
+    where user_id = ${userId} and id = ${templateId} and is_template = true and deleted_at is null
   `;
   const source = rows[0];
   if (!source) throw new Error("That template is gone");
@@ -308,7 +453,7 @@ async function copyPage(
   }>`
     select parent_id, title, icon, cover, status, content, properties
     from pages
-    where user_id = ${userId} and id = ${id}
+    where user_id = ${userId} and id = ${id} and deleted_at is null
   `;
   const source = rows[0];
   if (!source) throw new Error("That page is gone");
@@ -351,7 +496,7 @@ export async function movePageRow(
   const rows = await sql<{ id: string; parent_id: string | null; position: number; is_template: boolean }>`
     select id, parent_id, position, is_template
     from pages
-    where user_id = ${userId}
+    where user_id = ${userId} and deleted_at is null
     order by position asc, title asc
   `;
   const moving = rows.find((row) => row.id === input.id);
@@ -521,7 +666,7 @@ export async function readPageForAsk(userId: string, id: string) {
     content: unknown;
     properties: unknown;
   }>`
-    select title, status, content, properties from pages where user_id = ${userId} and id = ${id}
+    select title, status, content, properties from pages where user_id = ${userId} and id = ${id} and deleted_at is null
   `;
   const row = rows[0];
   if (!row) throw new Error("That page is gone");

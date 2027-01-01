@@ -67,7 +67,7 @@ export function SignInScreen() {
         <span className="inline-block h-3.5 w-4 -skew-x-12 rounded-sm bg-copper" aria-hidden="true" />
         <h1 className="mt-4 font-serif text-5xl text-balance">Motion</h1>
         <p className="mt-3 text-pretty leading-relaxed text-muted">
-          Sign in to keep a private studio. Or continue as a guest — pages stay on this browser. Signing in later is a separate account.
+          Sign in to keep a private studio. Or continue as a guest — pages stay on this browser until you sign in, and then they move to that account.
         </p>
         <form
           className="mt-8 flex flex-col gap-2"

@@ -5,9 +5,15 @@ import { Studio, StudioPending } from "@/components/studio/studio";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { isOfflineError, readStudio } from "@/lib/offline";
 import { loadStudio } from "@/lib/pages.functions";
-import type { StudioData } from "@/lib/pages";
+import type { StudioData, TrashItem } from "@/lib/pages";
 
-type HomeData = StudioData & { signedOut: boolean; offline: boolean; guest: boolean };
+type HomeData = StudioData & {
+  signedOut: boolean;
+  offline: boolean;
+  guest: boolean;
+  claimed: boolean;
+  trash: TrashItem[];
+};
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -25,7 +31,7 @@ export const Route = createFileRoute("/")({
       return { ...studio, signedOut: false, offline: false } satisfies HomeData;
     } catch (error) {
       if (error instanceof Error && error.message === "Unauthorized") {
-        return { pages: [], page: null, signedOut: true, offline: false, guest: false } satisfies HomeData;
+        return { pages: [], page: null, signedOut: true, offline: false, guest: false, claimed: false, trash: [] } satisfies HomeData;
       }
       if (isOfflineError(error)) {
         const cached = await readStudio(deps.page ?? null);
@@ -34,7 +40,7 @@ export const Route = createFileRoute("/")({
             const first = cached.pages.find((page) => page.parentId === null && !page.template);
             if (first) throw redirect({ to: "/", search: { page: first.id, view: "page" } });
           }
-          return { ...cached, signedOut: false, offline: true, guest: false } satisfies HomeData;
+          return { ...cached, signedOut: false, offline: true, guest: false, claimed: false, trash: [] } satisfies HomeData;
         }
       }
       throw error;
@@ -85,13 +91,19 @@ function Home() {
     if (user && data.signedOut) void router.invalidate();
   }, [user, data.signedOut, router]);
 
+  useEffect(() => {
+    if (!data.claimed) return;
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `motion_guest=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+  }, [data.claimed]);
+
   const offlineStudio = data.offline ? data : cached;
   if (offlineNow && !user && !data.guest && !offlineStudio && !cacheChecked) return <StudioPending />;
   if (offlineStudio && (data.offline || offlineNow)) {
-    return <Studio data={{ ...offlineStudio, offline: true }} view={search.view} guest={data.guest} />;
+    return <Studio data={{ ...offlineStudio, offline: true }} view={search.view} guest={data.guest} trash={data.trash} />;
   }
-  if (data.guest) return <Studio data={data} view={search.view} guest />;
+  if (data.guest) return <Studio data={data} view={search.view} guest trash={data.trash} />;
   if (isPending || (user && data.signedOut)) return <StudioPending />;
   if (!user) return <SignInScreen />;
-  return <Studio data={data} view={search.view} />;
+  return <Studio data={data} view={search.view} trash={data.trash} />;
 }

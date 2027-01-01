@@ -21,17 +21,19 @@ import {
   rememberStudio,
   syncItems,
 } from "@/lib/offline";
-import { createFromTemplate, createPage, deletePage, duplicatePage, movePage, saveTemplate, updatePage } from "@/lib/pages.functions";
-import { isDescendant, paragraphsFromText, type PagePatch, type StudioData } from "@/lib/pages";
+import { createFromTemplate, createPage, deletePage, duplicatePage, movePage, purgePage, restorePage, saveTemplate, setShare, updatePage } from "@/lib/pages.functions";
+import { isDescendant, paragraphsFromText, type PagePatch, type StudioData, type TrashItem } from "@/lib/pages";
 
 export function Studio({
   data,
   view,
   guest = false,
+  trash = [],
 }: {
   data: StudioData & { offline?: boolean };
   view: "page" | "board";
   guest?: boolean;
+  trash?: TrashItem[];
 }) {
   const navigate = useNavigate();
   const router = useRouter();
@@ -289,6 +291,19 @@ export function Studio({
         activeId={shown.page?.id}
         view={view}
         guest={guest}
+        trash={trash}
+        onRestore={(id) => {
+          void run(async () => {
+            await restorePage({ data: { id } });
+            await router.invalidate();
+          });
+        }}
+        onPurge={(id) => {
+          void run(async () => {
+            await purgePage({ data: { id } });
+            await router.invalidate();
+          });
+        }}
         open={navOpen}
         onClose={() => setNavOpen(false)}
         onCreate={() => makePage(null)}
@@ -403,6 +418,13 @@ export function Studio({
                 });
               }}
               onDraftSubpage={draftSubpage}
+              onShare={async (shared) => {
+                const id = shown.page?.id;
+                if (!id) return null;
+                const result = await setShare({ data: { id, shared } });
+                await router.invalidate();
+                return result.token;
+              }}
               onDelete={() => {
                 const id = shown.page?.id;
                 if (!id) return;

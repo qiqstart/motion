@@ -28,6 +28,7 @@ import {
   type PageSummary,
   type StatusName,
 } from "@/lib/pages";
+import { blocksToMarkdown, markdownFileName } from "@/lib/markdown";
 import type { AiPlan } from "@/lib/ai.functions";
 
 const COVERS_CLASS: Record<CoverName, string> = {
@@ -49,6 +50,7 @@ export function PageView({
   onSaveTemplate,
   onUseTemplate,
   onDraftSubpage,
+  onShare,
   onDelete,
 }: {
   page: PageDetail;
@@ -62,6 +64,7 @@ export function PageView({
   onSaveTemplate: () => void;
   onUseTemplate: () => void;
   onDraftSubpage: (title: string, text: string) => Promise<void>;
+  onShare: (shared: boolean) => Promise<string | null>;
   onDelete: () => void;
 }) {
   const blocks = asBlocks(page.content);
@@ -293,6 +296,23 @@ export function PageView({
                   <MenuItem onSelect={onCreateSubpage}>New subpage</MenuItem>
                   <MenuItem onSelect={onDuplicate}>Duplicate</MenuItem>
                   {page.template ? null : <MenuItem onSelect={onSaveTemplate}>Save as template</MenuItem>}
+                  <MenuItem onSelect={() => downloadMarkdown(page.title, blocks)}>Export Markdown</MenuItem>
+                  {page.shareToken ? (
+                    <>
+                      <MenuItem onSelect={() => void copyShare(page.shareToken ?? "")}>Copy share link</MenuItem>
+                      <MenuItem onSelect={() => void onShare(false)}>Stop sharing</MenuItem>
+                    </>
+                  ) : (
+                    <MenuItem
+                      onSelect={() => {
+                        void onShare(true).then((token) => {
+                          if (token) void copyShare(token);
+                        });
+                      }}
+                    >
+                      Share read-only link
+                    </MenuItem>
+                  )}
                   <MenuItem onSelect={() => setConfirmDelete(true)}>Delete</MenuItem>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
@@ -340,7 +360,7 @@ export function PageView({
           <Dialog.Content className="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-sm -translate-y-1/2 rounded-lg border border-line bg-paper p-6">
             <Dialog.Title className="font-serif text-2xl text-balance">Delete this page?</Dialog.Title>
             <Dialog.Description className="mt-2 text-sm text-pretty text-muted">
-              This removes the page and anything nested under it. It cannot be undone.
+              This moves the page, and anything nested under it, to the trash. You can restore it from the sidebar.
             </Dialog.Description>
             <div className="mt-6 flex justify-end gap-2">
               <Dialog.Close asChild>
@@ -437,6 +457,22 @@ function saveLabel(state: "idle" | "saving" | "saved" | "error", updatedAt: stri
   if (state === "error") return "Couldn’t save";
   const edited = formatEdited(updatedAt);
   return edited ? `Edited ${edited}` : "";
+}
+
+function downloadMarkdown(title: string, blocks: unknown[]) {
+  const file = new Blob([blocksToMarkdown(title, blocks)], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = markdownFileName(title);
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function copyShare(token: string) {
+  if (!token) return;
+  const url = `${window.location.origin}/s/${token}`;
+  await navigator.clipboard.writeText(url);
 }
 
 function MenuItem({ children, onSelect }: { children: string; onSelect: () => void }) {
