@@ -1,4 +1,4 @@
-Status: current as of 2026-12-29
+Status: superseded by docs/studio-gaps-2027-01-01.md (2027-01-01)
 
 # Guest mode
 

@@ -52,12 +52,37 @@ export type PageDetail = PageSummary & {
   content: string;
   properties: PageProperty[];
   backlinks: Backlink[];
+  /** Set when this page has a read-only link. Absent on older cached copies. */
+  shareToken?: string | null;
 };
 
 export type StudioData = {
   pages: PageSummary[];
   page: PageDetail | null;
 };
+
+export type TrashItem = {
+  id: string;
+  title: string;
+  icon: string;
+};
+
+export type SharedPage = {
+  title: string;
+  icon: string;
+  cover: string;
+  content: string;
+  properties: PageProperty[];
+};
+
+const SHARE_TOKEN = /^[A-Za-z0-9_-]{16,80}$/;
+
+/** Accept only tokens this app would issue. */
+export function parseShareToken(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const token = value.trim();
+  return SHARE_TOKEN.test(token) ? token : null;
+}
 
 export type PagePatch = {
   title?: string;
